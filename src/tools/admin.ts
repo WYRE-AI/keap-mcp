@@ -1,14 +1,85 @@
+import { ArgumentError } from '../types.js';
 import { keapRequest, path } from '../client.js';
-import { optionalObject, optionalString, requiredId, requireConfirm } from '../validate.js';
+import { idList, optionalObject, optionalString, requiredId, requireConfirm } from '../validate.js';
 import { ADMIN, CONFIRM_PROP, idProp } from './shared.js';
 import type { ToolDef } from './types.js';
 
 /**
  * Admin-tier tools are off by default (KEAP_TOOL_TIERS must include `admin`).
- * User, account, and settings changes — plus destructive deletes and taxonomy
- * creation — live here.
+ * User/account/settings changes, destructive deletes, taxonomy creation, and
+ * tag apply/remove (which can fan out Keap campaign automations) live here.
  */
 export const ADMIN_TOOLS: ToolDef[] = [
+  {
+    tier: 'admin',
+    tool: {
+      name: 'keap_apply_tags',
+      description:
+        '⚠ HIGH-IMPACT: Apply one Keap tag to up to 100 contacts. Tag application can start campaign automations and outbound messages. Requires confirm:true and KEAP_TOOL_TIERS including admin.',
+      annotations: ADMIN,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tag_id: idProp('Tag id to apply.'),
+          contact_ids: {
+            type: 'array',
+            items: { type: 'string', pattern: '^[0-9]{1,18}$' },
+            minItems: 1,
+            maxItems: 100,
+            description: 'Contact ids that should receive the tag.',
+          },
+          ...CONFIRM_PROP,
+        },
+        required: ['tag_id', 'contact_ids', 'confirm'],
+        additionalProperties: false,
+      },
+    },
+    handler: async (args, creds) => {
+      requireConfirm(args);
+      const tagId = requiredId(args, 'tag_id');
+      const contactIds = idList(args, 'contact_ids', { max: 100 });
+      return keapRequest(creds, {
+        method: 'POST',
+        path: path`/tags/${tagId}/contacts:applyTags`,
+        json: { contact_ids: contactIds },
+      });
+    },
+  },
+  {
+    tier: 'admin',
+    tool: {
+      name: 'keap_remove_tags',
+      description:
+        '⚠ DESTRUCTIVE: Remove one Keap tag from up to 100 contacts. Tag removal can stop campaign automations. Requires confirm:true and KEAP_TOOL_TIERS including admin.',
+      annotations: ADMIN,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tag_id: idProp('Tag id to remove.'),
+          contact_ids: {
+            type: 'array',
+            items: { type: 'string', pattern: '^[0-9]{1,18}$' },
+            minItems: 1,
+            maxItems: 100,
+            description: 'Contact ids that should lose the tag.',
+          },
+          ...CONFIRM_PROP,
+        },
+        required: ['tag_id', 'contact_ids', 'confirm'],
+        additionalProperties: false,
+      },
+    },
+    handler: async (args, creds) => {
+      requireConfirm(args);
+      const tagId = requiredId(args, 'tag_id');
+      const contactIds = idList(args, 'contact_ids', { max: 100 });
+      return keapRequest(creds, {
+        method: 'POST',
+        path: path`/tags/${tagId}/contacts:removeTags`,
+        json: { contact_ids: contactIds },
+      });
+    },
+  },
   {
     tier: 'admin',
     tool: {
@@ -31,7 +102,7 @@ export const ADMIN_TOOLS: ToolDef[] = [
     handler: async (args, creds) => {
       requireConfirm(args);
       const name = optionalString(args, 'name', { max: 255 });
-      if (!name) throw new Error('"name" is required.');
+      if (!name) throw new ArgumentError('"name" is required.');
       const body: Record<string, unknown> = { name };
       const description = optionalString(args, 'description', { max: 2000 });
       if (description) body.description = description;
@@ -88,7 +159,7 @@ export const ADMIN_TOOLS: ToolDef[] = [
       requireConfirm(args);
       const userId = requiredId(args, 'user_id');
       const user = optionalObject(args, 'user');
-      if (!user) throw new Error('"user" is required.');
+      if (!user) throw new ArgumentError('"user" is required.');
       return keapRequest(creds, { method: 'PATCH', path: path`/users/${userId}`, json: user });
     },
   },

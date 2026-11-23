@@ -1,7 +1,7 @@
 import { ArgumentError } from '../types.js';
 import { keapRequest, path } from '../client.js';
 import { optionalObject, optionalString, requiredId } from '../validate.js';
-import { LIST_PROPS, READ_ONLY, WRITE, idProp, listQuery } from './shared.js';
+import { LIST_PROPS, READ_ONLY, WRITE, WRITE_DESTRUCTIVE, idProp, listQuery } from './shared.js';
 import type { ToolDef } from './types.js';
 
 export const CONTACT_TOOLS: ToolDef[] = [
@@ -72,8 +72,9 @@ export const CONTACT_TOOLS: ToolDef[] = [
     tier: 'write',
     tool: {
       name: 'keap_update_contact',
-      description: 'Update a Keap contact by id (PATCH). Pass only the fields to change.',
-      annotations: WRITE,
+      description:
+        '⚠ HIGH-IMPACT: Update a Keap contact by id (PATCH). Field changes can trigger Keap automations. Pass only the fields to change.',
+      annotations: WRITE_DESTRUCTIVE,
       inputSchema: {
         type: 'object',
         properties: {

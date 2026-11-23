@@ -1,3 +1,4 @@
+import { ArgumentError } from '../types.js';
 import { keapRequest, path } from '../client.js';
 import { optionalObject, optionalString, requiredId } from '../validate.js';
 import { LIST_PROPS, READ_ONLY, WRITE, idProp, listQuery } from './shared.js';
@@ -63,7 +64,7 @@ export const TASK_TOOLS: ToolDef[] = [
     },
     handler: async (args, creds) => {
       const task = optionalObject(args, 'task');
-      if (!task) throw new Error('"task" is required.');
+      if (!task) throw new ArgumentError('"task" is required.');
       return keapRequest(creds, { method: 'POST', path: '/tasks', json: task });
     },
   },

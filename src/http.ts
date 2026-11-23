@@ -3,7 +3,6 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { normalizeBaseUrl, DEFAULT_KEAP_BASE_URL } from './base-url.js';
 import { runWithCredentials } from './client.js';
 import {
-  allowBaseUrlOverride,
   lockGatewayMode,
   MAX_BODY_BYTES,
   narrowTiers,
@@ -25,11 +24,18 @@ import { logger } from './utils/logger.js';
  * - AUTH_MODE=gateway takes credentials only from per-request X-Keap-Api-Key
  *   and never falls back to the process environment;
  * - AUTH_MODE=env refuses to start with missing KEAP_API_KEY;
+ * - KEAP_ALLOW_BASE_URL_OVERRIDE=1 and MCP_ALLOW_INSECURE_DEV=1 are refused
+ *   when NODE_ENV=production; override also requires a loopback bind;
+ * - gateway mode never reads X-Keap-Base-Url (always the hosted Keap API);
  * - X-Conduit-Tool-Tiers can only narrow KEAP_TOOL_TIERS for one request.
  */
 
 const LOOPBACK_HOST = '127.0.0.1';
 export const MIN_S2S_SECRET_LENGTH = 32;
+
+function isProductionEnv(env: NodeJS.ProcessEnv): boolean {
+  return (env.NODE_ENV ?? '').trim().toLowerCase() === 'production';
+}
 
 const KNOWN_PLACEHOLDER_SECRETS = new Set([
   'replace-with-a-real-secret',
@@ -96,6 +102,27 @@ export function resolveHttpConfig(env: NodeJS.ProcessEnv = process.env): HttpCon
   const configuredHost = (env.MCP_HTTP_HOST ?? '').trim();
   const secret = (env.CONDUIT_S2S_SECRET ?? '').trim();
   let host = configuredHost || LOOPBACK_HOST;
+  const production = isProductionEnv(env);
+
+  if (env.MCP_ALLOW_INSECURE_DEV === '1' && production) {
+    throw new StartupError(
+      'Refusing to start HTTP server: MCP_ALLOW_INSECURE_DEV=1 is not allowed when NODE_ENV=production.'
+    );
+  }
+
+  if (env.KEAP_ALLOW_BASE_URL_OVERRIDE === '1') {
+    if (production) {
+      throw new StartupError(
+        'Refusing to start HTTP server: KEAP_ALLOW_BASE_URL_OVERRIDE=1 is not allowed when NODE_ENV=production.'
+      );
+    }
+    const bindHost = !secret && env.MCP_ALLOW_INSECURE_DEV === '1' ? LOOPBACK_HOST : configuredHost || LOOPBACK_HOST;
+    if (!isLoopbackHost(bindHost)) {
+      throw new StartupError(
+        'Refusing to start HTTP server: KEAP_ALLOW_BASE_URL_OVERRIDE=1 requires a loopback bind (127.0.0.1 / localhost / ::1).'
+      );
+    }
+  }
 
   if (!secret) {
     if (env.MCP_ALLOW_INSECURE_DEV !== '1') {
@@ -182,16 +209,28 @@ function gatewayCredentials(req: IncomingMessage): { creds?: KeapCredentials; st
       error: 'Unauthorized: missing required gateway credential header X-Keap-Api-Key.',
     };
   }
+  // Gateway mode never reads X-Keap-Base-Url. Every tenant shares the hosted
+  // Keap API; a tenant-supplied host would be SSRF + credential exfiltration.
+  // If the header is present with a non-default/unsafe value, refuse with 400
+  // so a misconfigured gateway cannot silently inject an override.
   const rawBaseUrl = headerValue(req.headers['x-keap-base-url']);
-  try {
-    const baseUrl = normalizeBaseUrl(rawBaseUrl ?? DEFAULT_KEAP_BASE_URL, {
-      allowOverride: allowBaseUrlOverride(),
-    });
-    return { creds: { kind: 'api_key', apiKey, baseUrl } };
-  } catch (err) {
-    if (err instanceof UnsafeBaseUrlError) return { status: 400, error: `Bad X-Keap-Base-Url: ${err.message}` };
-    throw err;
+  if (rawBaseUrl !== undefined) {
+    try {
+      const normalized = normalizeBaseUrl(rawBaseUrl, { allowOverride: false });
+      if (normalized !== DEFAULT_KEAP_BASE_URL) {
+        return {
+          status: 400,
+          error: 'Bad X-Keap-Base-Url: gateway mode ignores base URL overrides; omit the header.',
+        };
+      }
+    } catch (err) {
+      if (err instanceof UnsafeBaseUrlError) {
+        return { status: 400, error: `Bad X-Keap-Base-Url: ${err.message}` };
+      }
+      throw err;
+    }
   }
+  return { creds: { kind: 'api_key', apiKey, baseUrl: DEFAULT_KEAP_BASE_URL } };
 }
 
 /** Raw tier header if present (even empty, which narrows to no tools); undefined if absent. */

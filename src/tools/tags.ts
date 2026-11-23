@@ -1,8 +1,9 @@
 import { keapRequest, path } from '../client.js';
-import { idList, optionalString, requiredId } from '../validate.js';
-import { LIST_PROPS, READ_ONLY, WRITE, idProp, listQuery } from './shared.js';
+import { optionalString, requiredId } from '../validate.js';
+import { LIST_PROPS, READ_ONLY, idProp, listQuery } from './shared.js';
 import type { ToolDef } from './types.js';
 
+/** Read-only tag tools. Apply/remove live in admin.ts (automation fan-out). */
 export const TAG_TOOLS: ToolDef[] = [
   {
     tier: 'read',
@@ -67,70 +68,6 @@ export const TAG_TOOLS: ToolDef[] = [
           page_size: listQuery(args).page_size,
           page_token: optionalString(args, 'page_token', { max: 500 }),
         },
-      });
-    },
-  },
-  {
-    tier: 'write',
-    tool: {
-      name: 'keap_apply_tags',
-      description: 'Apply one Keap tag to one or more contacts (POST /tags/{tag_id}/contacts:applyTags).',
-      annotations: WRITE,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          tag_id: idProp('Tag id to apply.'),
-          contact_ids: {
-            type: 'array',
-            items: { type: 'string', pattern: '^[0-9]{1,18}$' },
-            minItems: 1,
-            maxItems: 100,
-            description: 'Contact ids that should receive the tag.',
-          },
-        },
-        required: ['tag_id', 'contact_ids'],
-        additionalProperties: false,
-      },
-    },
-    handler: async (args, creds) => {
-      const tagId = requiredId(args, 'tag_id');
-      const contactIds = idList(args, 'contact_ids', { max: 100 });
-      return keapRequest(creds, {
-        method: 'POST',
-        path: path`/tags/${tagId}/contacts:applyTags`,
-        json: { contact_ids: contactIds },
-      });
-    },
-  },
-  {
-    tier: 'write',
-    tool: {
-      name: 'keap_remove_tags',
-      description: 'Remove one Keap tag from one or more contacts (POST /tags/{tag_id}/contacts:removeTags).',
-      annotations: WRITE,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          tag_id: idProp('Tag id to remove.'),
-          contact_ids: {
-            type: 'array',
-            items: { type: 'string', pattern: '^[0-9]{1,18}$' },
-            minItems: 1,
-            maxItems: 100,
-            description: 'Contact ids that should lose the tag.',
-          },
-        },
-        required: ['tag_id', 'contact_ids'],
-        additionalProperties: false,
-      },
-    },
-    handler: async (args, creds) => {
-      const tagId = requiredId(args, 'tag_id');
-      const contactIds = idList(args, 'contact_ids', { max: 100 });
-      return keapRequest(creds, {
-        method: 'POST',
-        path: path`/tags/${tagId}/contacts:removeTags`,
-        json: { contact_ids: contactIds },
       });
     },
   },
