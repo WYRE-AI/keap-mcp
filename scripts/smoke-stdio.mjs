@@ -49,8 +49,8 @@ try {
   await client.connect(transport);
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name);
-  if (tools.length !== 22) fail(`expected 22 default tools, got ${tools.length}`);
-  if (names.some((n) => /delete_contact|create_tag|update_user|delete_tag/.test(n))) {
+  if (tools.length !== 20) fail(`expected 20 default tools, got ${tools.length}`);
+  if (names.some((n) => /delete_contact|create_tag|update_user|delete_tag|apply_tags|remove_tags/.test(n))) {
     fail('admin tools are exposed by default');
   }
   if (!names.includes('keap_list_contacts')) fail('keap_list_contacts missing');

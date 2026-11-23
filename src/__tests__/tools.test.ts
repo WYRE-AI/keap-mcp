@@ -38,7 +38,7 @@ describe('tools against mocked Keap', () => {
     }
   });
 
-  it('creates a contact, applies a tag, creates a task and a note', async () => {
+  it('creates a contact, creates a task and a note; apply_tags stays admin', async () => {
     useEnvCreds();
     const keap = mockKeap([
       route('POST', '/crm/rest/v2/contacts', (c) => {
@@ -52,19 +52,28 @@ describe('tools against mocked Keap', () => {
       route('POST', '/crm/rest/v2/tasks', () => jsonResponse({ id: '99' })),
       route('POST', '/crm/rest/v2/contacts/10/notes', () => jsonResponse({ id: 'n9' })),
     ]);
-    const ts = buildToolset(parseToolTiers('read,write'));
+    const writeTs = buildToolset(parseToolTiers('read,write'));
 
-    const created = await ts.dispatch('keap_create_contact', { contact: { given_name: 'Ada' } });
+    const created = await writeTs.dispatch('keap_create_contact', { contact: { given_name: 'Ada' } });
     expect(textOf(created)).toMatch(/"id": "10"/);
 
-    const tagged = await ts.dispatch('keap_apply_tags', { tag_id: '5', contact_ids: ['10'] });
-    expect(tagged.isError).toBeFalsy();
+    const hidden = await writeTs.dispatch('keap_apply_tags', { tag_id: '5', contact_ids: ['10'], confirm: true });
+    expect(hidden.isError).toBe(true);
+    expect(textOf(hidden)).toBe('Error: Unknown tool: keap_apply_tags');
 
-    const task = await ts.dispatch('keap_create_task', { task: { title: 'Follow up', contact_id: '10' } });
+    const task = await writeTs.dispatch('keap_create_task', { task: { title: 'Follow up', contact_id: '10' } });
     expect(textOf(task)).toMatch(/"id": "99"/);
 
-    const note = await ts.dispatch('keap_create_note', { contact_id: '10', title: 'Hello', body: 'World' });
+    const note = await writeTs.dispatch('keap_create_note', { contact_id: '10', title: 'Hello', body: 'World' });
     expect(textOf(note)).toMatch(/"id": "n9"/);
+
+    const adminTs = buildToolset(parseToolTiers('read,write,admin'));
+    const tagged = await adminTs.dispatch('keap_apply_tags', {
+      tag_id: '5',
+      contact_ids: ['10'],
+      confirm: true,
+    });
+    expect(tagged.isError).toBeFalsy();
 
     expect(keap.calls).toHaveLength(4);
   });

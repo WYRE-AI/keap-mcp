@@ -14,8 +14,8 @@ describe('tool tiers', () => {
   it('pins the tier counts', () => {
     expect({ read: count('read'), write: count('write'), admin: count('admin') }).toEqual({
       read: 16,
-      write: 6,
-      admin: 4,
+      write: 4,
+      admin: 6,
     });
   });
 
@@ -23,9 +23,11 @@ describe('tool tiers', () => {
     expect([...parseToolTiers(undefined)].sort()).toEqual([...DEFAULT_TIERS].sort());
     expect([...parseToolTiers('  ')].sort()).toEqual([...DEFAULT_TIERS].sort());
     const names = buildToolset(parseToolTiers(undefined)).tools.map((t) => t.name);
-    expect(names).toHaveLength(22);
+    expect(names).toHaveLength(20);
     expect(names).not.toContain('keap_delete_contact');
     expect(names).not.toContain('keap_create_tag');
+    expect(names).not.toContain('keap_apply_tags');
+    expect(names).not.toContain('keap_remove_tags');
   });
 
   it('read-only deployments expose only read tools', () => {

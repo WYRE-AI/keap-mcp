@@ -73,8 +73,8 @@ Every `POST /mcp` must carry:
 | Tier | Count | Default | Contents |
 | --- | --- | --- | --- |
 | `read` | 16 | on | List/get contacts, companies, opportunities, opportunity stages, tags, contact tags, tasks, notes, users |
-| `write` | 6 | on | Create/update contact, apply/remove tag, create task, create note |
-| `admin` | 4 | **off** | Create/delete tag, delete contact, update user |
+| `write` | 4 | on | Create/update contact, create task, create note |
+| `admin` | 6 | **off** | Apply/remove tag (automation fan-out), create/delete tag, delete contact, update user |
 
 Set `KEAP_TOOL_TIERS=read,write,admin` to enable admin. Every admin call also requires `"confirm": true`. A tool outside the enabled tiers behaves like an unknown tool. `X-Conduit-Tool-Tiers` can only **narrow** the configured set.
 
@@ -83,21 +83,22 @@ Set `KEAP_TOOL_TIERS=read,write,admin` to enable admin. Every admin call also re
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `KEAP_API_KEY` | none | PAT or SAK (stdio, or HTTP with `AUTH_MODE=env`) |
-| `KEAP_BASE_URL` | `https://api.infusionsoft.com` | Override only for local mocks (`KEAP_ALLOW_BASE_URL_OVERRIDE=1`) |
+| `KEAP_BASE_URL` | `https://api.infusionsoft.com` | Local-mock override only with `KEAP_ALLOW_BASE_URL_OVERRIDE=1` (loopback bind, non-production) |
+| `KEAP_ALLOW_BASE_URL_OVERRIDE` | unset | `1` enables `KEAP_BASE_URL` mocks; refused in production and when bind is not loopback |
 | `KEAP_TOOL_TIERS` | `read,write` | Tiers to expose |
 | `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
 | `AUTH_MODE` | `env` | `gateway` takes credentials only from `X-Keap-Api-Key` |
 | `CONDUIT_S2S_SECRET` | none | Required for HTTP (≥ 32 chars; placeholders refused) |
 | `MCP_HTTP_HOST` / `MCP_HTTP_PORT` | `127.0.0.1` / `8080` | Bind address (image uses `0.0.0.0`) |
-| `MCP_ALLOW_INSECURE_DEV` | unset | `1` allows HTTP without S2S, loopback only |
+| `MCP_ALLOW_INSECURE_DEV` | unset | `1` allows HTTP without S2S, loopback only; refused in production |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
 See [`.env.example`](.env.example).
 
 ## Security notes
 
-- **Fail-closed HTTP startup.** Empty/placeholder `CONDUIT_S2S_SECRET` refuses to listen. `AUTH_MODE=env` also refuses missing `KEAP_API_KEY`.
-- **Request-scoped credentials.** Gateway keys live in `AsyncLocalStorage` for one stateless request; nothing is written to `process.env`.
+- **Fail-closed HTTP startup.** Empty/placeholder `CONDUIT_S2S_SECRET` refuses to listen. `AUTH_MODE=env` also refuses missing `KEAP_API_KEY`. `MCP_ALLOW_INSECURE_DEV=1` and `KEAP_ALLOW_BASE_URL_OVERRIDE=1` are refused when `NODE_ENV=production`; override also requires a loopback bind.
+- **Request-scoped credentials.** Gateway keys live in `AsyncLocalStorage` for one stateless request; nothing is written to `process.env`. Gateway mode ignores `X-Keap-Base-Url` (always the hosted Keap API) and returns 400 if a non-default/unsafe value is sent.
 - **Host allowlist.** Production traffic only goes to `api.infusionsoft.com` / `api.keap.com`. Redirects are never followed.
 - **Input handling.** Only declared tool arguments reach handlers. Path segments reject `.`, `..`, `/`, and encoded separators.
 - **Output hygiene.** Responses are redacted (including the caller’s API key) before truncation.
