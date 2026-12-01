@@ -99,9 +99,11 @@ export const CONTACT_TOOLS: ToolDef[] = [
       const contactId = requiredId(args, 'contact_id');
       const contact = optionalObject(args, 'contact');
       if (!contact) throw new ArgumentError('"contact" is required.');
-      const mask = Array.isArray(args.update_mask)
-        ? (args.update_mask as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 50)
-        : undefined;
+      const rawMask = args.update_mask;
+      if (rawMask !== undefined && (!Array.isArray(rawMask) || rawMask.some((v) => typeof v !== 'string'))) {
+        throw new ArgumentError('"update_mask" must be an array of strings.');
+      }
+      const mask = (rawMask as string[] | undefined)?.slice(0, 50);
       return keapRequest(creds, {
         method: 'PATCH',
         path: path`/contacts/${contactId}`,

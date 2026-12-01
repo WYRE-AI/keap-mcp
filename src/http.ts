@@ -159,7 +159,10 @@ export function resolveHttpConfig(env: NodeJS.ProcessEnv = process.env): HttpCon
     }
   }
 
-  return { s2sSecret: secret, host, port, authMode, allowedHosts: parseAllowedHosts(env.MCP_ALLOWED_HOSTS) };
+  // Without S2S, a Host allowlist is the only guard against DNS rebinding from a local browser.
+  const allowedHosts =
+    parseAllowedHosts(env.MCP_ALLOWED_HOSTS) ?? (secret ? null : new Set(['127.0.0.1', 'localhost', '::1']));
+  return { s2sSecret: secret, host, port, authMode, allowedHosts };
 }
 
 function headerValue(value: string | string[] | undefined): string | undefined {

@@ -47,7 +47,7 @@ export const TASK_TOOLS: ToolDef[] = [
     tier: 'write',
     tool: {
       name: 'keap_create_task',
-      description: 'Create a Keap task. Pass the task body (title, contact_id, due_time, user_id, priority, ...).',
+      description: 'Create a Keap task. Pass the task body (title, contact_id, due_time, assigned_to_user_id, priority, ...).',
       annotations: WRITE,
       inputSchema: {
         type: 'object',

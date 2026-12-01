@@ -49,8 +49,14 @@ describe('tools against mocked Keap', () => {
         expect(JSON.parse(c.body!)).toEqual({ contact_ids: ['10'] });
         return jsonResponse({});
       }),
-      route('POST', '/crm/rest/v2/tasks', () => jsonResponse({ id: '99' })),
-      route('POST', '/crm/rest/v2/contacts/10/notes', () => jsonResponse({ id: 'n9' })),
+      route('POST', '/crm/rest/v2/tasks', (c) => {
+        expect(JSON.parse(c.body!)).toHaveProperty('assigned_to_user_id');
+        return jsonResponse({ id: '99' });
+      }),
+      route('POST', '/crm/rest/v2/contacts/10/notes', (c) => {
+        expect(JSON.parse(c.body!)).toEqual({ title: 'Hello', text: 'World' });
+        return jsonResponse({ id: 'n9' });
+      }),
     ]);
     const writeTs = buildToolset(parseToolTiers('read,write'));
 
@@ -61,7 +67,9 @@ describe('tools against mocked Keap', () => {
     expect(hidden.isError).toBe(true);
     expect(textOf(hidden)).toBe('Error: Unknown tool: keap_apply_tags');
 
-    const task = await writeTs.dispatch('keap_create_task', { task: { title: 'Follow up', contact_id: '10' } });
+    const task = await writeTs.dispatch('keap_create_task', {
+      task: { title: 'Follow up', contact_id: '10', assigned_to_user_id: '7' },
+    });
     expect(textOf(task)).toMatch(/"id": "99"/);
 
     const note = await writeTs.dispatch('keap_create_note', { contact_id: '10', title: 'Hello', body: 'World' });

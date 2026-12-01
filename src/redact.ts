@@ -18,8 +18,12 @@ const SENSITIVE_KEY_FRAGMENTS = [
   'credential',
 ];
 
+// Opaque pagination cursors that callers must echo back unchanged as page_token.
+const PAGINATION_KEYS = new Set(['nextpagetoken', 'pagetoken', 'previouspagetoken']);
+
 function isSensitiveKey(key: string): boolean {
   const k = key.toLowerCase().replace(/[_-]/g, '');
+  if (PAGINATION_KEYS.has(k)) return false;
   return SENSITIVE_KEY_FRAGMENTS.some((f) => k.includes(f));
 }
 

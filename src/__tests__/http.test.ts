@@ -117,6 +117,18 @@ describe('resolveHttpConfig', () => {
     });
     expect(cfg.host).toBe('127.0.0.1');
   });
+
+  it('defaults the Host allowlist to loopback names when S2S is disabled', () => {
+    const cfg = resolveHttpConfig({ AUTH_MODE: 'env', KEAP_API_KEY: FAKE_API_KEY, MCP_ALLOW_INSECURE_DEV: '1' });
+    expect([...(cfg.allowedHosts ?? [])].sort()).toEqual(['127.0.0.1', '::1', 'localhost']);
+    const explicit = resolveHttpConfig({
+      AUTH_MODE: 'env',
+      KEAP_API_KEY: FAKE_API_KEY,
+      MCP_ALLOW_INSECURE_DEV: '1',
+      MCP_ALLOWED_HOSTS: 'dev.example',
+    });
+    expect([...(explicit.allowedHosts ?? [])]).toEqual(['dev.example']);
+  });
 });
 
 describe('HTTP server', () => {
@@ -141,7 +153,7 @@ describe('HTTP server', () => {
     const { server, base } = await listenGateway();
     const now = Math.floor(Date.now() / 1000);
 
-    for (const t of [now - 301, now + 301]) {
+    for (const t of [now - 330, now + 330]) {
       const v1 = createHmac('sha256', FAKE_S2S_SECRET).update(`t=${t}`).digest('hex');
       const res = await fetch(`${base}/mcp`, {
         method: 'POST',

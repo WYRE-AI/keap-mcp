@@ -63,17 +63,18 @@ let violations = 0;
 for (const root of roots) {
   for (const file of walk(resolve(root))) {
     const src = readFileSync(file, 'utf8');
-    const nameRegex = /name:\s*['"]([a-zA-Z0-9_]+)['"]/g;
-    let match;
-    while ((match = nameRegex.exec(src)) !== null) {
+    const matches = [...src.matchAll(/name:\s*['"]([a-zA-Z0-9_]+)['"]/g)];
+    for (const [i, match] of matches.entries()) {
       const toolName = match[1];
       const lower = toolName.toLowerCase();
 
       if (SKIP_PATTERNS.some((p) => p.test(lower))) continue;
       if (!DESTRUCTIVE_VERBS.some((v) => lower.includes(v))) continue;
 
-      const window = src.slice(match.index, match.index + 1200);
-      const hasWarningPrefix = /⚠\s*(DESTRUCTIVE|HIGH-IMPACT)/.test(window);
+      // Bound both checks to this tool's definition so a neighbour cannot satisfy them.
+      const window = src.slice(match.index, matches[i + 1]?.index ?? src.length);
+      const description = /description:\s*(['"`])([\s\S]*?)\1/.exec(window)?.[2] ?? '';
+      const hasWarningPrefix = /^\s*⚠\s*(DESTRUCTIVE|HIGH-IMPACT)/.test(description);
       // Accept an inline destructiveHint, or the shared ADMIN / WRITE_DESTRUCTIVE annotations.
       const hasDestructiveHint =
         /destructiveHint\s*:\s*true/.test(window) || /annotations:\s*(ADMIN|WRITE_DESTRUCTIVE)\b/.test(window);

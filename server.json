@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.WYRE-AI/keap-mcp",
   "title": "Keap CRM",
-  "description": "MCP server for Keap (Infusionsoft) CRM REST API v2: contacts, companies, opportunities, tags, tasks, and notes.",
+  "description": "Keap (Infusionsoft) CRM REST API v2: contacts, companies, opportunities, tags, tasks, and notes.",
   "repository": {
     "url": "https://github.com/WYRE-AI/keap-mcp",
     "source": "github"

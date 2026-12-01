@@ -56,7 +56,7 @@ export const NOTE_TOOLS: ToolDef[] = [
     tier: 'write',
     tool: {
       name: 'keap_create_note',
-      description: 'Create a note on a Keap contact. Pass contact_id plus a note body (title, body/text, type, ...).',
+      description: 'Create a note on a Keap contact. Pass contact_id plus a note body (title, text, type, ...).',
       annotations: WRITE,
       inputSchema: {
         type: 'object',
@@ -70,12 +70,12 @@ export const NOTE_TOOLS: ToolDef[] = [
           title: {
             type: 'string',
             maxLength: 500,
-            description: 'Optional shorthand: note title when not using the full note object.',
+            description: 'Shorthand: note title (required when not using the full note object).',
           },
           body: {
             type: 'string',
             maxLength: 20_000,
-            description: 'Optional shorthand: note body/text when not using the full note object.',
+            description: 'Optional shorthand: note content, sent as the note "text" field when not using the full note object.',
           },
         },
         required: ['contact_id'],
@@ -88,12 +88,11 @@ export const NOTE_TOOLS: ToolDef[] = [
       if (!note) {
         const title = optionalString(args, 'title', { max: 500 });
         const body = optionalString(args, 'body', { max: 20_000 });
-        if (!title && !body) {
-          throw new ArgumentError('Provide "note" or at least one of "title" / "body".');
+        if (!title) {
+          throw new ArgumentError('Provide "note", or "title" (with optional "body") as shorthand.');
         }
-        note = {};
-        if (title) note.title = title;
-        if (body) note.body = body;
+        note = { title };
+        if (body) note.text = body;
       }
       return keapRequest(creds, {
         method: 'POST',
