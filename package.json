@@ -1,7 +1,7 @@
 {
   "name": "@wyre-ai/keap-mcp",
   "version": "0.1.0",
-  "description": "MCP server for Keap (Infusionsoft) CRM REST API v2 \u2014 contacts, companies, opportunities, tags, tasks, and notes for MSPs",
+  "description": "MCP server for Keap (Infusionsoft) CRM REST API v2 — contacts, companies, opportunities, tags, tasks, and notes for MSPs",
   "type": "module",
   "main": "./dist/index.js",
   "bin": {
