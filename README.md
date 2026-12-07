@@ -116,4 +116,4 @@ npm run smoke:stdio
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE)
